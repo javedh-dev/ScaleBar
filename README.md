@@ -30,6 +30,10 @@
   <img src="https://img.shields.io/badge/price-free-brightgreen" alt="Free">
 </p>
 
+<p align="center">
+  <img src=".github/assets/menu.png" width="430" alt="ScaleBar menu with a scale slider, brightness and volume sliders, and Pause scaling for video">
+</p>
+
 ---
 
 ## Why
