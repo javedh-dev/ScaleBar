@@ -18,6 +18,7 @@ export default defineConfig({
       { text: 'FAQ', link: '/faq' },
       { text: 'Development', link: '/development' },
       { text: 'Download', link: `${repo}/releases/latest` },
+      { text: 'Sponsor', link: 'https://github.com/sponsors/javedh-dev' },
     ],
     sidebar: [{ text: 'ScaleBar', items: [
       { text: 'Install', link: '/install' },

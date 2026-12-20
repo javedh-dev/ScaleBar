@@ -6,24 +6,40 @@ titleTemplate: Sharp external monitors on a Mac
 hero:
   name: ScaleBar
   text: Make your external monitor look sharp.
-  tagline: HiDPI scaling at the size you want, plus brightness and volume control, all from the menu bar.
+  tagline: Pick how big things look on a Mac, with crisp HiDPI text at the sizes macOS doesn't offer. Brightness and volume too, all from the menu bar.
   image: { src: /logo.svg, alt: ScaleBar icon }
   actions:
-    - { theme: brand, text: Install, link: /install }
-    - { theme: alt, text: FAQ, link: /faq }
-    - { theme: alt, text: GitHub, link: https://github.com/javedh-dev/ScaleBar }
-
-features:
-  - title: One list of scales
-    details: 1x up to what your display suits, or up to 5x, with the step size you choose. Uses the monitor's own modes, or a virtual HiDPI display for the sizes macOS won't give you.
-  - title: Brightness and volume
-    details: Over DDC/CI, in the same 16 steps as the built-in keys. Your keyboard keys work again, with the familiar on-screen popup.
-  - title: Remembers each monitor
-    details: Unplug, plug back in, and your scale comes back. A quick cable wiggle doesn't flash the screen.
-  - title: Says why it can't
-    details: If your Mac, port or monitor can't do something, the menu and Settings tell you, instead of silently doing nothing.
-  - title: Small and native
-    details: Swift, no Electron, no dependencies, no account, no tracking.
-  - title: Free and open source
-    details: MIT licensed. Apple Silicon, macOS 14 or later.
+    - { theme: brand, text: Install, link: '#install' }
+    - { theme: alt, text: Source code, link: https://github.com/javedh-dev/ScaleBar }
+    - { theme: alt, text: Sponsor, link: https://github.com/sponsors/javedh-dev }
 ---
+
+## How to use it
+
+1. Click the ScaleBar icon in the menu bar.
+2. Drag the scale slider under your monitor's name. It shows the resolution each position gives.
+3. Click the checkmark to apply it.
+
+ScaleBar remembers the scale for each monitor. Brightness and volume sliders sit below it.
+
+If a streaming service shows a black picture, choose **Pause scaling for video**, then **Resume scaling** when you're done.
+
+## Permissions
+
+Scaling needs no permissions. The keyboard's brightness and volume keys need Accessibility, which you can skip if you only want the sliders.
+
+ScaleBar collects no data. It only goes online to check for updates, and only if you turn that on. See the [privacy policy](/privacy).
+
+## Install {#install}
+
+You need macOS 14 or later. Brightness and volume also need an Apple silicon Mac.
+
+```sh
+brew install --cask javedh-dev/tap/scalebar
+```
+
+Or download the zip from the [latest release](https://github.com/javedh-dev/ScaleBar/releases/latest) and move ScaleBar to Applications. The app is not notarized by Apple, so the first time, right-click it and choose **Open**. [More on installing](/install).
+
+## Which monitors work
+
+Any external monitor can be scaled. Brightness and volume need DDC/CI turned on in the monitor's own menu, and some docks, adapters and HDMI ports block it. They work with one external monitor at a time. See [what works where](/compatibility).

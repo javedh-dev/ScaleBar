@@ -10,6 +10,11 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/sponsors/javedh-dev"><img src="https://img.shields.io/github/sponsors/javedh-dev?label=Sponsor&logo=githubsponsors" alt="Sponsor"></a>
+</p>
+
+<p align="center">
+  <a href="https://javedh-dev.github.io/ScaleBar/">Website</a> ·
   <a href="../../releases/latest"><b>Download</b></a> ·
   <a href="#features">Features</a> ·
   <a href="#install">Install</a> ·
@@ -31,7 +36,7 @@
 
 Plug a 1440p monitor into a Mac and you get two choices: text that's too small, or text that's blurry. macOS only renders HiDPI (Retina-quality) on these monitors at exactly 2x, which makes everything huge. Every size in between, like "looks like 2048×1152", gets stretched and looks soft.
 
-ScaleBar gives you proper HiDPI at the in-between sizes too, in 0.1x steps (plus 1.25x and 1.75x). Text stays crisp, and you pick how big things look with a slider in the menu bar.
+ScaleBar gives you proper HiDPI at the in-between sizes too, in steps as fine as 0.05x. Text stays crisp, and you pick how big things look with a slider in the menu bar.
 
 ## Features
 
@@ -40,7 +45,7 @@ ScaleBar gives you proper HiDPI at the in-between sizes too, in 0.1x steps (plus
 - **Your keyboard keys work again.** With the lid closed, the brightness keys control the monitor. When sound goes to the monitor, so do the volume keys. You get the familiar on-screen popup.
 - **Remembers each monitor.** Unplug, plug back in, and your scale comes back. A quick cable wiggle doesn't make the screen flash over and over.
 - **Tells you when something won't work.** If your Mac, port or monitor can't do something, the menu and Settings say why, instead of just doing nothing.
-- **Small and native.** One Swift file, no Electron, no dependencies, no account, no tracking.
+- **Small and native.** Written in Swift, no Electron, no dependencies, no account, no tracking.
 
 ## Install
 
@@ -134,6 +139,10 @@ Releases are built by GitHub Actions. `.version` holds the current version.
 ## How it was made
 
 The code was written with [Claude](https://claude.ai), Anthropic's AI assistant. Humans designed the app, steered every change, and tested it on real monitors.
+
+## Support
+
+If ScaleBar is useful to you, a [sponsorship](https://github.com/sponsors/javedh-dev) helps keep it going.
 
 ## Thanks
 
