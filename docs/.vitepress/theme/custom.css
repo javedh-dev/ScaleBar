@@ -60,3 +60,7 @@
 .VPFeature .title { font-weight: 600; }
 .VPFeature .details { color: var(--vp-c-text-2); }
 @media (max-width: 640px) { .VPHomeHero .name { font-size: 44px; } .VPHomeHero .text { font-size: 24px; } }
+
+/* Home page screenshot: follows the site's light/dark switch. */
+.vp-doc .shot { margin: 0 auto; }
+.dark .shot.light-only, html:not(.dark) .shot.dark-only { display: none; }

@@ -14,7 +14,8 @@ hero:
     - { theme: alt, text: Sponsor, link: https://github.com/sponsors/javedh-dev }
 ---
 
-<img src="/menu.png" width="430" alt="ScaleBar menu with a scale slider, brightness and volume sliders, and Pause scaling for video" style="margin: 0 auto">
+<img class="shot light-only" src="/menu-light.png" width="430" alt="ScaleBar menu with a scale slider, brightness and volume sliders, and Pause scaling for video">
+<img class="shot dark-only" src="/menu-dark.png" width="430" alt="ScaleBar menu with a scale slider, brightness and volume sliders, and Pause scaling for video">
 
 ## How to use it
 

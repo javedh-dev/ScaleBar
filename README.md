@@ -31,7 +31,10 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/menu.png" width="430" alt="ScaleBar menu with a scale slider, brightness and volume sliders, and Pause scaling for video">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/menu-dark.png">
+    <img src=".github/assets/menu-light.png" width="430" alt="ScaleBar menu with a scale slider, brightness and volume sliders, and Pause scaling for video">
+  </picture>
 </p>
 
 ---
