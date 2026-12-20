@@ -1,6 +1,7 @@
 import Cocoa
+import ServiceManagement
 
-// One row of scale boxes per display: scale 1x up to what the panel allows (see stages(forWidth:mm:)) in 0.25 stages. Scale = native width / looks-like width.
+// One scale slider per display: scale 1x up to what the panel allows (see stages(forWidth:mm:)) in 0.1 stages (plus quarters). Scale = native width / looks-like width.
 // A stage uses a real mode when the display has one (1x native, plus macOS's own HiDPI sizes such as 2x).
 // Otherwise (externals only) it uses a virtual HiDPI display that the real display mirrors. macOS on Apple Silicon
 // ignores HiDPI override plists, so this is the only way to get e.g. 1.5x HiDPI on a 1440p panel.
@@ -14,6 +15,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var virtuals: [String: Virtual] = [:]
     var names: [String: String] = [:]
     var pending: DispatchWorkItem?
+    var rebuild = false // the next reconcile recreates the virtual displays (after wake, or new scale settings)
+    var paused = false // scaling is off for protected video; saved scales are kept. Not remembered across launches.
+    var scaleRows: [CGDirectDisplayID: (stages: [Double], current: Double, slider: NSSlider, label: NSTextField, apply: NSButton)] = [:]
     var deaths = 0
     let ddcQ = DispatchQueue(label: "ddc")
     var ddcValues: [UInt8: (cur: Int, max: Int)] = [:]
@@ -39,14 +43,16 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.async { appDelegate.schedule() }
         }, nil)
         for n in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
-            NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.schedule() }
+            NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in
+                self?.rebuild = true
+                self?.schedule()
+            }
         }
         // If the last run died while setting up a virtual display (e.g. the private API changed in a macOS update),
         // start in normal mode instead of crashing the same way on every launch.
         if UserDefaults.standard.bool(forKey: "inFlight") {
             UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix("virtual.") }.forEach(UserDefaults.standard.removeObject)
             UserDefaults.standard.removeObject(forKey: "inFlight")
-            report("crash_virtual_display")
             alert("ScaleBar stopped unexpectedly while setting up the virtual display last time, so it started in normal mode.")
         }
         if !UserDefaults.standard.bool(forKey: "welcomed") { welcome() }
@@ -65,6 +71,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var axButton: NSButton?, loginBox: NSButton?
     var loginError = "", updateText = ""
     var update: (version: String, url: URL)?
+
+    // First launch: offer to launch at login.
+    func welcome() {
+        UserDefaults.standard.set(true, forKey: "welcomed")
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        (a.messageText, a.informativeText) = ("Welcome to ScaleBar", "It lives in your menu bar.")
+        a.addButton(withTitle: "Continue")
+        let box = NSButton(checkboxWithTitle: "Launch at login", target: nil, action: nil)
+        box.state = .on
+        a.accessoryView = box
+        a.runModal()
+        if box.state == .on { try? SMAppService.mainApp.register() }
+    }
 
     func alert(_ text: String) {
         NSApp.activate(ignoringOtherApps: true)

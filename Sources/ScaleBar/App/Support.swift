@@ -15,17 +15,32 @@ func looks(_ w: Int, _ h: Int, _ s: Double) -> (w: Int, h: Int) {
     (Int((Double(w) / s / 2).rounded()) * 2, Int((Double(h) / s / 2).rounded()) * 2)
 }
 
-let stages = Array(stride(from: 1.0, through: 3.0, by: 0.25))
-// Stages a panel supports: the UI never gets smaller than ~60 points per inch (4K 24" tops out at 3x, 1440p 32" at 1.5x).
-// Unknown physical size (mm 0 or absurd) falls back to a 1280-point-wide minimum.
-func stages(forWidth w: Int, mm: Double) -> [Double] {
+// Scales are built from whole hundredths so values saved in prefs compare exactly. The quarters (1.25x, 1.75x) are
+// always included. allStages is everything any setting can produce.
+func scaleSteps(_ step: Int) -> [Double] {
+    Array(100...500).filter { (n: Int) in n % step == 0 || n % 25 == 0 }.map { (n: Int) in Double(n) / 100 }
+}
+let allStages = scaleSteps(5)
+// Stages offered for a panel. limit 0 = automatic: the UI never gets smaller than ~60 points per inch (4K 24" tops out
+// at 3x, 1440p 32" at 1.5x), with a 1280-point-wide minimum when the physical size is unknown (mm 0 or absurd).
+func stages(forWidth w: Int, mm: Double, limit: Double = 0, step: Int = 10) -> [Double] {
     let ppi = mm > 50 ? Double(w) / (mm / 25.4) : 0
-    return stages.filter { $0 == 1 || (ppi > 0 ? ppi / $0 >= 60 : Double(w) / $0 >= 1280) }
+    return scaleSteps(step).filter { s in
+        s == 1 || (limit > 0 ? s <= limit : ppi > 0 ? ppi / s >= 60 : Double(w) / s >= 1280)
+    }
+}
+func nearest(_ s: Double, in list: [Double]) -> Double? { list.min { abs($0 - s) < abs($1 - s) } }
+
+let scaleLimits: [Double] = [0, 2, 3, 4, 5], stepChoices = [5, 10, 25] // the choices in Settings
+var scaleLimit: Double { let v = UserDefaults.standard.double(forKey: "maxScale"); return scaleLimits.contains(v) ? v : 0 }
+var scaleStep: Int { let v = UserDefaults.standard.integer(forKey: "scaleStep"); return stepChoices.contains(v) ? v : 10 }
+func panelStages(_ id: CGDirectDisplayID, width: Int) -> [Double] {
+    stages(forWidth: width, mm: CGDisplayScreenSize(id).width, limit: scaleLimit, step: scaleStep)
 }
 let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
 
-// All settings default to on.
-func pref(_ k: String) -> Bool { UserDefaults.standard.object(forKey: k) as? Bool ?? true }
+// All settings default to on, except update checks.
+func pref(_ k: String) -> Bool { UserDefaults.standard.object(forKey: k) as? Bool ?? (k != "autoUpdate") }
 
 // Private APIs are weak-imported (ScaleBar-Bridging-Header.h). Check they exist before use, so a future macOS that drops them
 // gets a clear "not supported" instead of a crash.

@@ -15,7 +15,7 @@ hero:
 
 features:
   - title: One list of scales
-    details: 1x up to what your display's size and resolution suit, in 0.25 steps. Uses the monitor's own modes, or a virtual HiDPI display for the sizes macOS won't give you.
+    details: 1x up to what your display suits, or up to 5x, with the step size you choose. Uses the monitor's own modes, or a virtual HiDPI display for the sizes macOS won't give you.
   - title: Brightness and volume
     details: Over DDC/CI, in the same 16 steps as the built-in keys. Your keyboard keys work again, with the familiar on-screen popup.
   - title: Remembers each monitor

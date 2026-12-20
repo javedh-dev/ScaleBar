@@ -25,6 +25,12 @@ extension App {
     // Brings virtual displays in line with the connected monitors and their saved stages. Safe to call any time.
     func reconcile() {
         pending?.cancel()
+        // After display sleep the mirror can look healthy to macOS and still flicker. Only a fresh virtual display
+        // clears it, so drop them all here and let the loop below create them again.
+        if rebuild {
+            rebuild = false
+            virtuals.keys.forEach(teardown)
+        }
         var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
         CGGetOnlineDisplayList(16, &ids, &n)
         var phys: [String: CGDirectDisplayID] = [:]
@@ -36,13 +42,13 @@ extension App {
         item.button?.appearsDisabled = phys.isEmpty
         singleExternal = phys.count == 1 && pref("ddc") && ddcSupported
         if !singleExternal { ddcValues = [:] }
-        for (k, _) in virtuals where phys[k] == nil || saved(k) == nil || !allowVirtual { teardown(k) }
-        for (k, id) in phys where allowVirtual {
+        for (k, _) in virtuals where phys[k] == nil || saved(k) == nil || !allowVirtual || paused { teardown(k) }
+        for (k, id) in phys where allowVirtual && !paused {
             guard var s = saved(k) else { continue }
-            // Clamp a stage saved on a bigger panel. Once mirrored, the panel reports the virtual display's modes, so an
+            // Snap a stage saved on a bigger panel or with other settings. Once mirrored, the panel reports the virtual display's modes, so an
             // existing virtual display keeps the limit worked out before mirroring.
-            let avail = virtuals[k]?.avail ?? nativeMode(modes(id)).map { stages(forWidth: $0.pixelWidth, mm: CGDisplayScreenSize(id).width) } ?? [1]
-            s = min(s, avail.last!)
+            let avail = virtuals[k]?.avail ?? nativeMode(modes(id)).map { panelStages(id, width: $0.pixelWidth) } ?? [1]
+            s = nearest(s, in: avail) ?? 1 // the limit or step may have changed since it was saved
             guard let v = virtuals[k] else { create(k, id, s); continue }
             // Another virtual stage = just a mode switch on the existing virtual display (no rebuild).
             if v.stage != s || v.real != id { (v.stage, v.real, v.tries, v.applied) = (s, id, 0, 0) }
@@ -53,7 +59,7 @@ extension App {
     }
 
     // Only the known stages are accepted, so a corrupted or edited prefs file can't produce absurd display sizes.
-    func saved(_ k: String) -> Double? { (UserDefaults.standard.object(forKey: "virtual." + k) as? Double).flatMap { stages.contains($0) ? $0 : nil } }
+    func saved(_ k: String) -> Double? { (UserDefaults.standard.object(forKey: "virtual." + k) as? Double).flatMap { allStages.contains($0) ? $0 : nil } }
 
     func create(_ k: String, _ real: CGDirectDisplayID, _ s: Double) {
         let ms = modes(real)
@@ -71,13 +77,13 @@ extension App {
         // Every stage up front, so changing stage later is a plain mode switch. Sizes are pixels; hiDPI adds the
         // half-size HiDPI variant of each, which is the one mirror() picks. macOS only marks that HiDPI variant usable
         // when the looks-like size is listed too, so each stage gets both (2x pixels and 1x looks-like).
-        let avail = stages(forWidth: native.pixelWidth, mm: CGDisplayScreenSize(real).width)
+        let avail = panelStages(real, width: native.pixelWidth)
         st.modes = avail.flatMap { s in
             let l = looks(native.pixelWidth, native.pixelHeight, s)
             return [(l.w * 2, l.h * 2), l].compactMap { CGVirtualDisplayMode(width: UInt($0.0), height: UInt($0.1), refreshRate: hz > 0 ? hz : 60) }
         }
         UserDefaults.standard.set(true, forKey: "inFlight") // cleared once mirrored (or reverted)
-        guard let vd = CGVirtualDisplay(descriptor: d), vd.apply(st) else { return fail(k, "virtual_refused", "macOS refused the virtual display.") }
+        guard let vd = CGVirtualDisplay(descriptor: d), vd.apply(st) else { return fail(k, "macOS refused the virtual display.") }
         virtuals[k] = Virtual(vd, native, avail, s, real)
         mirror(k)
     }
@@ -96,7 +102,7 @@ extension App {
         guard v.tries <= 50 else {
             // Which step never happened: the mode isn't offered, isn't applied, or the mirror isn't applied.
             log.error("mirror stuck at stage \(v.stage, privacy: .public): want \(size.w, privacy: .public)x\(size.h, privacy: .public), mode offered \(vm != nil, privacy: .public), mode applied \(modeOK, privacy: .public), mirrored \(mirrored, privacy: .public), virtual offers \(self.modes(vid).map { "\($0.width)x\($0.height)/\($0.pixelWidth)" }.joined(separator: " "), privacy: .public)")
-            return fail(k, "mirror_failed", "Couldn't mirror onto the virtual display.")
+            return fail(k, "Couldn't mirror onto the virtual display.")
         }
         if let vm, let native = nativeMode(modes(v.real)), v.applied == 0 || v.tries - v.applied >= 10 {
             v.applied = v.tries
@@ -142,9 +148,8 @@ extension App {
         return ids.prefix(Int(n)).contains(id)
     }
 
-    func fail(_ k: String, _ kind: String, _ msg: String) {
+    func fail(_ k: String, _ msg: String) {
         teardown(k)
-        report(kind, monitor: names[k])
         log.error("\(msg, privacy: .public)")
         UserDefaults.standard.removeObject(forKey: "inFlight")
         UserDefaults.standard.removeObject(forKey: "virtual." + k)
@@ -156,7 +161,7 @@ extension App {
         guard let v = virtuals[k], v.display === vd else { return }
         virtuals[k] = nil
         deaths += 1
-        if deaths > 3 { fail(k, "virtual_removed", "macOS keeps removing the virtual display.") } else { schedule() }
+        if deaths > 3 { fail(k, "macOS keeps removing the virtual display.") } else { schedule() }
     }
 
     func configure(_ body: (CGDisplayConfigRef?) -> Void) {
@@ -164,6 +169,6 @@ extension App {
         guard CGBeginDisplayConfiguration(&cfg) == .success else { return }
         body(cfg)
         let r = CGCompleteDisplayConfiguration(cfg, .forSession)
-        if r != .success { log.error("display config failed: \(r.rawValue, privacy: .public)"); report("display_config_failed", Int(r.rawValue)); CGCancelDisplayConfiguration(cfg) }
+        if r != .success { log.error("display config failed: \(r.rawValue, privacy: .public)"); CGCancelDisplayConfiguration(cfg) }
     }
 }

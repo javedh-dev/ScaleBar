@@ -40,6 +40,14 @@ extension App {
             indented.edgeInsets = NSEdgeInsets(top: 0, left: 20, bottom: 0, right: 0) // lines up with the checkbox title
             return stack([stack([cb] + trailing, 8, vertical: false), indented], 2)
         }
+        func choice(_ title: String, _ key: String, _ items: [(String, Int)], _ selected: Int, help: String) -> NSView {
+            let p = NSPopUpButton(frame: .zero, pullsDown: false)
+            for (name, tag) in items { p.addItem(withTitle: name); p.lastItem?.tag = tag }
+            p.selectItem(withTag: selected)
+            (p.identifier, p.controlSize, p.toolTip, p.target, p.action) = (NSUserInterfaceItemIdentifier(key), .small, help, self, #selector(choose(_:)))
+            p.setAccessibilityLabel(title)
+            return stack([text(title, 13), p], 8, vertical: false)
+        }
         let section = { (s: String) in text(s, 11, .secondaryLabelColor, weight: .semibold) }
 
         let icon = NSImageView(image: NSApp.applicationIconImage)
@@ -61,14 +69,16 @@ extension App {
         let general = stack([
             option("Show this window at startup", "showSettingsAtLaunch", help: "You can always open Settings from the menu bar icon."),
             stack([login, loginIndented], 2),
-            option("Check for updates automatically", "autoUpdate", help: "Checks GitHub once a day. Nothing is downloaded or installed automatically.",
+            option("Check for updates automatically", "autoUpdate", help: "Off unless you turn it on. Checks GitHub once a day. Nothing is downloaded or installed automatically.",
                    trailing: [button("Check Now", #selector(checkNow))]),
-            option("Help improve ScaleBar by sharing diagnostics", "telemetry", help: telemetryExplainer,
-                   below: [text("A daily anonymous active count (app version only) is always sent. Hover for details.", 11, .secondaryLabelColor), button("Privacy Policy…", #selector(openPrivacy))]),
         ], 8)
         let monitor = stack([
             option("Virtual display for in-between scales", "virtualDisplay",
                    help: "Gives sharp HiDPI at sizes the monitor doesn't offer (e.g. 1.5x on 1440p). The screen blanks briefly when switching in or out."),
+            choice("Maximum scale", "maxScale", scaleLimits.map { ($0 == 0 ? "Automatic" : "\($0.formatted())x", Int($0)) }, Int(scaleLimit),
+                   help: "Automatic stops where text would get very large for your monitor's size. High limits make everything huge."),
+            choice("Scale step", "scaleStep", stepChoices.map { ("\((Double($0) / 100).formatted())x", $0) }, scaleStep,
+                   help: "How finely the scale slider moves. 1.25x and 1.75x are always available."),
             option("Brightness and volume control", "ddc", help: "Controls the external monitor over DDC/CI. Needs DDC/CI turned on in the monitor's own menu."),
             option("Brightness and volume keys", "keys", help: "Brightness keys work while the Mac's screen is off; volume keys while sound plays through the monitor. No other keys are read.",
                    below: [axButton!]),
@@ -135,13 +145,20 @@ extension App {
         guard let k = b.identifier?.rawValue else { return }
         UserDefaults.standard.set(b.state == .on, forKey: k)
         switch k {
-        case "virtualDisplay": reconcile()
+        case "virtualDisplay": paused = false; reconcile()
         case "ddc": (ddcValues, ddcGaveUp) = ([:], false); reconcile()
         case "keys": if b.state == .on { startKeyTap() } else { stopKeyTap() }
         case "autoUpdate": if b.state == .on { checkForUpdates(manual: false) }
         default: break
         }
         updateSettings()
+    }
+
+    @objc func choose(_ p: NSPopUpButton) {
+        guard let k = p.identifier?.rawValue else { return }
+        UserDefaults.standard.set(p.selectedTag(), forKey: k)
+        rebuild = true // a virtual display's scales are fixed when it's created
+        reconcile()
     }
 
     // Built-in display is never touched: only externals are reset.
@@ -153,6 +170,7 @@ extension App {
         a.addButton(withTitle: "Reset"); a.addButton(withTitle: "Cancel")
         guard a.runModal() == .alertFirstButtonReturn else { return }
         UserDefaults.standard.dictionaryRepresentation().keys.filter { $0.hasPrefix("virtual.") }.forEach(UserDefaults.standard.removeObject)
+        paused = false
         virtuals.keys.forEach(teardown) // also puts those panels back on native
         var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
         CGGetOnlineDisplayList(16, &ids, &n)
@@ -163,8 +181,6 @@ extension App {
         }
         reconcile()
     }
-
-    @objc func openPrivacy() { NSWorkspace.shared.open(privacyURL) }
 
     @objc func toggleLogin(_ b: NSButton) {
         do {

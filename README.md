@@ -31,11 +31,11 @@
 
 Plug a 1440p monitor into a Mac and you get two choices: text that's too small, or text that's blurry. macOS only renders HiDPI (Retina-quality) on these monitors at exactly 2x, which makes everything huge. Every size in between, like "looks like 2048×1152", gets stretched and looks soft.
 
-ScaleBar gives you proper HiDPI at the in-between sizes too: 1.25x, 1.5x and 1.75x. Text stays crisp, and you pick how big things look from a row of boxes in the menu bar.
+ScaleBar gives you proper HiDPI at the in-between sizes too, in 0.1x steps (plus 1.25x and 1.75x). Text stays crisp, and you pick how big things look with a slider in the menu bar.
 
 ## Features
 
-- **One row of scale boxes per display.** 1x up to a limit based on the display's resolution and physical size (UI never below ~60 points per inch) in 0.25 steps. It uses the monitor's own modes when they exist, and a virtual HiDPI display for the sizes macOS won't give you.
+- **A scale slider per display.** 1x up to a limit based on the display's size, or up to 5x if you raise it in Settings, in 0.05, 0.1 or 0.25 steps. Drag, then click the checkmark to apply. It uses the monitor's own modes when they exist, and a virtual HiDPI display for the sizes macOS won't give you.
 - **Brightness and volume** for external monitors over DDC/CI, in the same 16 steps as the built-in keys.
 - **Your keyboard keys work again.** With the lid closed, the brightness keys control the monitor. When sound goes to the monitor, so do the volume keys. You get the familiar on-screen popup.
 - **Remembers each monitor.** Unplug, plug back in, and your scale comes back. A quick cable wiggle doesn't make the screen flash over and over.
@@ -59,7 +59,7 @@ Updates come with `brew upgrade`, and macOS won't show the first-launch warning.
 3. The first time you open it, right-click the app and choose **Open**. It's free and not notarized by Apple, so macOS asks once.
 4. Want the brightness and volume keys? Allow ScaleBar in **System Settings → Privacy & Security → Accessibility**. Settings has a button that takes you there.
 
-ScaleBar checks GitHub once a day for a new version and lets you know. It never downloads or installs anything on its own, and you can turn the check off.
+ScaleBar can check GitHub once a day for a new version if you turn that on in Settings. It never downloads or installs anything on its own.
 
 ## What works where
 
@@ -73,6 +73,9 @@ ScaleBar checks GitHub once a day for a new version and lets you know. It never 
 Brightness and volume work over USB-C and DisplayPort on most monitors. Some docks, adapters and the built-in HDMI port on certain Macs don't pass the signal through. ScaleBar will tell you if that's the case.
 
 ## FAQ
+
+**Why is a video black while scaling is on?**
+Some streaming services, such as Netflix, don't show their picture on a virtual display. Choose **Pause scaling for video** in the menu, then **Resume scaling** when you're done.
 
 **Why does my external monitor look blurry on my Mac?**
 Usually you've picked a "scaled" size like 2048×1152 on a 1440p monitor. macOS draws it at that size and stretches it to fit the panel. Pick the same size in ScaleBar (1.25x) and it's rendered as HiDPI instead, so it stays crisp.
@@ -112,7 +115,7 @@ Sources/ScaleBar/
               Updates.swift (GitHub update check), Support.swift (small helpers)
   Display/    VirtualDisplay.swift (virtual HiDPI display and mirroring)
   Monitor/    DDC.swift (brightness and volume over DDC/CI), Keys.swift (keyboard keys, on-screen popup)
-  UI/         Menu.swift (menu and scale boxes), Settings.swift (Settings, About), Icon.swift (icons, drawn in code)
+  UI/         Menu.swift (menu and scale slider), Settings.swift (Settings, About), Icon.swift (icons, drawn in code)
   ScaleBar-Bridging-Header.h   macOS APIs Apple doesn't publish
 Resources/    Info.plist
 Scripts/      build.sh, make-cert.sh
