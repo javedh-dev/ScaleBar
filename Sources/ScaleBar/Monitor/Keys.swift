@@ -26,10 +26,10 @@ extension App {
             if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
                 if let t = appDelegate.keyTap { CGEvent.tapEnable(tap: t, enable: true) }
             } else if type.rawValue == 14, let e = NSEvent(cgEvent: event), e.subtype.rawValue == 8,
-                      appDelegate.mediaKey(e.data1 >> 16 & 0xFFFF, down: e.data1 >> 8 & 0xFF == 0x0A) {
+                      appDelegate.mediaKey(e.data1 >> 16 & 0xFFFF, down: e.data1 >> 8 & 0xFF == 0x0A, fine: e.modifierFlags.contains(.option)) {
                 return nil // swallow it so macOS doesn't act on it too
             } else if type == .keyDown || type == .keyUp, let code = plain[event.getIntegerValueField(.keyboardEventKeycode)],
-                      appDelegate.mediaKey(code, down: type == .keyDown) {
+                      appDelegate.mediaKey(code, down: type == .keyDown, fine: event.flags.contains(.maskAlternate)) {
                 return nil
             }
             return Unmanaged.passUnretained(event)
@@ -45,14 +45,24 @@ extension App {
     }
 
     // Brightness keys drive the monitor when no built-in screen is on (lid closed); volume keys when sound goes to
-    // the monitor. Otherwise the keys pass through to macOS untouched.
-    func mediaKey(_ code: Int, down: Bool) -> Bool {
+    // the monitor. Otherwise the keys pass through to macOS untouched. A press moves 1/16 of the range like macOS;
+    // with Option held it moves one fine step (1%, or one level if the monitor has fewer than 100).
+    func mediaKey(_ code: Int, down: Bool, fine: Bool) -> Bool {
         let keys: [Int: (vcp: UInt8, delta: Int)] = [0: (0x62, 1), 1: (0x62, -1), 7: (0x62, 0), 2: (0x10, 1), 3: (0x10, -1)]
-        guard let (vcp, delta) = keys[code], var step = ddcStep(vcp), vcp == 0x10 ? !builtinActive() : soundOnMonitor() else { return false }
+        guard let (vcp, delta) = keys[code], let mx = ddcValues[vcp]?.max, var pct = ddcPercent(vcp),
+              vcp == 0x10 ? !builtinActive() : soundOnMonitor() else { return false }
         guard down else { return true }
-        if delta == 0 { (step, muted[vcp]) = step > 0 ? (0, step) : (muted[vcp] ?? 8, nil) } else { step = min(16, max(0, step + delta)) }
-        setDDC(vcp, step: step)
-        showHUD(vcp == 0x10 ? "sun.max.fill" : step == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", step)
+        if delta == 0 {
+            (pct, muted[vcp]) = pct > 0 ? (0, pct) : (muted[vcp] ?? 50, nil)
+        } else if fine {
+            if mx >= 100 { pct += delta } else { pct = Int((Double(max(0, min(mx, (ddcValues[vcp]?.cur ?? 0) + delta))) * 100 / Double(mx)).rounded()) }
+        } else {
+            let s = Double(pct) * 16 / 100 // snap to the 16-step grid, so coarse presses land on the same levels as macOS
+            pct = Int((Double(delta > 0 ? Int((s + 0.01).rounded(.down)) + 1 : Int((s - 0.01).rounded(.up)) - 1) * 100 / 16).rounded())
+        }
+        pct = min(100, max(0, pct))
+        setDDC(vcp, percent: pct)
+        showHUD(vcp == 0x10 ? "sun.max.fill" : pct == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", pct)
         return true
     }
 
@@ -71,8 +81,8 @@ extension App {
         return t == kAudioDeviceTransportTypeDisplayPort || t == kAudioDeviceTransportTypeHDMI
     }
 
-    // On-screen popup like macOS's own: icon and 16 segments, fades out after about a second.
-    func showHUD(_ symbol: String, _ step: Int) {
+    // On-screen popup like macOS's own: icon and 16 segments (the last one partly lit for fine steps), fades out after about a second.
+    func showHUD(_ symbol: String, _ pct: Int) {
         let p = hud ?? {
             let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             (p.level, p.isOpaque, p.backgroundColor, p.ignoresMouseEvents, p.hasShadow) = (.statusBar, false, .clear, true, false)
@@ -98,7 +108,8 @@ extension App {
         for i in 0..<16 {
             let seg = NSView(frame: NSRect(x: 20 + i * 10, y: 24, width: 9, height: 7))
             seg.wantsLayer = true
-            seg.layer?.backgroundColor = (i < step ? NSColor.labelColor : NSColor.labelColor.withAlphaComponent(0.2)).cgColor
+            let fill = min(1, max(0, Double(pct) * 16 / 100 - Double(i)))
+            seg.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.2 + 0.8 * fill).cgColor
             fx.addSubview(seg)
         }
         if let sc = NSScreen.main?.frame { p.setFrameOrigin(NSPoint(x: sc.midX - 100, y: sc.minY + 140)) }

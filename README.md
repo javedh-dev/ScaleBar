@@ -48,7 +48,7 @@ ScaleBar gives you proper HiDPI at the in-between sizes too, in steps as fine as
 ## Features
 
 - **A scale slider per display.** 1x up to a limit based on the display's size, or up to 5x if you raise it in Settings, in 0.05, 0.1 or 0.25 steps. Drag, then click the checkmark to apply. It uses the monitor's own modes when they exist, and a virtual HiDPI display for the sizes macOS won't give you.
-- **Brightness and volume** for external monitors over DDC/CI, in the same 16 steps as the built-in keys.
+- **Brightness and volume** for external monitors over DDC/CI. The sliders move in 1% steps, and the keys in the same 16 steps as the built-in keys. Hold Option for 1% steps (as many levels as the monitor offers).
 - **Your keyboard keys work again.** With the lid closed, the brightness keys control the monitor. When sound goes to the monitor, so do the volume keys. You get the familiar on-screen popup.
 - **Remembers each monitor.** Unplug, plug back in, and your scale comes back. A quick cable wiggle doesn't make the screen flash over and over.
 - **Tells you when something won't work.** If your Mac, port or monitor can't do something, the menu and Settings say why, instead of just doing nothing.

@@ -4,16 +4,15 @@ import IOKit
 extension App {
     // MARK: Brightness and volume sliders. DDC talks to the physical monitor, so it also works while mirrored.
 
-    // 16 steps, like the macOS brightness and volume keys. The row stays hidden until the monitor reports a value,
+    // The slider moves in 1% steps (the monitor's own resolution if that is coarser than 100 levels). The keys use
+    // 16 steps like macOS, or 1% with Option held. The row stays hidden until the monitor reports a value,
     // so controls it doesn't support never appear.
     func ddcItem(_ vcp: UInt8, _ symbol: String, _ name: String) -> NSMenuItem {
         let view = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: 28))
         let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: name) ?? NSImage())
         icon.frame = NSRect(x: 16, y: 4, width: 20, height: 20)
-        let slider = NSSlider(value: 0, minValue: 0, maxValue: 16, target: self, action: #selector(ddcSlide(_:)))
+        let slider = NSSlider(value: 0, minValue: 0, maxValue: 100, target: self, action: #selector(ddcSlide(_:)))
         slider.frame = NSRect(x: 42, y: 2, width: 190, height: 24)
-        slider.numberOfTickMarks = 17
-        slider.allowsTickMarkValuesOnly = true
         slider.tag = Int(vcp)
         slider.setAccessibilityLabel(name)
         let pct = small("", NSRect(x: 234, y: 6, width: 40, height: 16), 11)
@@ -24,21 +23,21 @@ extension App {
         return mi
     }
 
-    func ddcStep(_ vcp: UInt8) -> Int? { ddcValues[vcp].map { Int((Double($0.cur) * 16 / Double($0.max)).rounded()) } }
+    func ddcPercent(_ vcp: UInt8) -> Int? { ddcValues[vcp].map { Int((Double($0.cur) * 100 / Double($0.max)).rounded()) } }
 
     func updateRow(_ vcp: UInt8) {
         guard let row = ddcRows[vcp] else { return }
         row.item.isHidden = ddcValues[vcp] == nil
-        guard let step = ddcStep(vcp) else { return }
-        row.slider.integerValue = step
-        row.pct.stringValue = "\(step * 100 / 16)%"
+        guard let pct = ddcPercent(vcp) else { return }
+        row.slider.integerValue = pct
+        row.pct.stringValue = "\(pct)%"
     }
 
-    @objc func ddcSlide(_ s: NSSlider) { setDDC(UInt8(s.tag), step: s.integerValue) }
+    @objc func ddcSlide(_ s: NSSlider) { setDDC(UInt8(s.tag), percent: s.integerValue) }
 
-    func setDDC(_ vcp: UInt8, step: Int) {
+    func setDDC(_ vcp: UInt8, percent: Int) {
         guard singleExternal, let mx = ddcValues[vcp]?.max else { return }
-        let v = Int((Double(min(16, max(0, step))) * Double(mx) / 16).rounded())
+        let v = Int((Double(min(100, max(0, percent))) * Double(mx) / 100).rounded())
         ddcValues[vcp]?.cur = v
         updateRow(vcp)
         let idle = ddcPending[vcp] == nil
